@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>中山大帝國Online</title>
+    <style>
+        :root {
+            --primary: #ff3e3e;
+            --secondary: #ffd700;
+            --chat-player: #0084ff;
+            --panel-bg: rgba(10, 10, 10, 0.98);
+            --text-border: 2px 2px 0 #000, -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000, 0 2px 0 #000, 0 -2px 0 #000, 2px 0 0 #000, -2px 0 0 #000;
+        }
+
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #000; color: #fff; font-family: "PingFang TC", "Microsoft JhengHei", sans-serif; overflow: hidden; }
+        body { display: flex; flex-direction: column; height: 100dvh; }
+
+        /* --- 1. 開場畫面 --- */
+        #start-screen {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(rgba(0,0,0,0.75), rgba(0,0,0,0.95)), url('https://images.unsplash.com/photo-1519452635265-7b1fbfd1e4e0?q=80') center/cover;
+            z-index: 10000; display: flex; flex-direction: column; align-items: center; justify-content: center;
+            text-align: center; padding: 20px; transition: 0.8s ease;
+        }
+        @keyframes onlineFloat { 0%, 100% { transform: translateY(0); filter: drop-shadow(0 0 15px #f00); } 50% { transform: translateY(-12px); filter: drop-shadow(0 0 30px #f00); } }
+        .main-title { font-size: 3.2rem; font-weight: 900; color: var(--primary); animation: onlineFloat 3s infinite; text-shadow: var(--text-border); }
+        .sub-title { font-size: 1rem; color: #fff; margin: 15px 0; font-weight: bold; text-shadow: 2px 2px 4px #000; }
+        
+        #player-name-input { width: 260px; height: 50px; border: 3px solid var(--primary); background: #111; color: #fff; text-align: center; border-radius: 12px; font-size: 1.1rem; margin-bottom: 15px; outline: none; }
+        .gender-btn { background: #333; color: #ccc; border: 1px solid #555; padding: 12px 30px; border-radius: 25px; cursor: pointer; margin: 0 5px; font-weight: bold; }
+        .gender-btn.active { background: var(--secondary); color: #000; border-color: #fff; box-shadow: 0 0 10px var(--secondary); }
+        #start-btn { background: var(--primary); color: white; border: none; padding: 16px 70px; font-size: 1.4rem; font-weight: 900; border-radius: 50px; cursor: pointer; margin-top: 25px; text-shadow: var(--text-border); }
+
+        /* --- 2. 遊戲介面 --- */
+        header { background: #111; padding: 12px 18px; border-bottom: 3px solid var(--primary); flex-shrink: 0; }
+        .header-top { display: flex; justify-content: space-between; align-items: center; }
+        .header-title { font-weight: 900; color: var(--primary); font-size: 1.2rem; text-shadow: var(--text-border); }
+        .time-display { font-size: 11px; color: var(--secondary); font-family: monospace; font-weight: bold; }
+        .lv-bar-container { width: 100%; height: 7px; background: #333; border-radius: 4px; margin-top: 8px; overflow: hidden; border: 1px solid #444; }
+        #lv-progress { width: 0%; height: 100%; background: linear-gradient(90deg, var(--secondary), #fff); transition: 0.5s; }
+
+        nav { display: flex; background: #222; }
+        .nav-item { flex: 1; padding: 14px; text-align: center; font-size: 12px; color: #777; cursor: pointer; font-weight: 900; position: relative; }
+        .nav-item.active { color: #fff; background: rgba(255,255,255,0.05); }
+        .nav-item.active::after { content: ''; position: absolute; bottom: 0; left: 15%; width: 70%; height: 3px; background: var(--secondary); }
+
+        #container { flex: 1; position: relative; background: #eef1f4; overflow: hidden; display: flex; flex-direction: column; }
+        .chat-view { position: absolute; width: 100%; height: 100%; display: none; flex-direction: column; overflow-y: auto; padding: 15px; padding-bottom: 110px; gap: 15px; }
+        .chat-view.active { display: flex; }
+
+        /* NPC 檔案面板 */
+        #info-btn { position: absolute; right: 15px; top: 12px; z-index: 1000; background: rgba(0,0,0,0.8); color: #fff; border: 1px solid var(--secondary); padding: 7px 15px; border-radius: 20px; font-size: 11px; font-weight: bold; cursor: pointer; }
+        #char-panel { position: absolute; top: 55px; right: 15px; width: 280px; max-height: 55vh; background: var(--panel-bg); border: 2px solid var(--secondary); border-radius: 12px; z-index: 2000; padding: 18px; overflow-y: auto; display: none; box-shadow: 0 10px 30px rgba(0,0,0,0.8); }
+        .panel-item { border-bottom: 1px solid #444; padding-bottom: 10px; margin-bottom: 10px; }
+        .panel-item b { color: var(--secondary); font-size: 15px; text-shadow: 1px 1px 0 #000; }
+        .panel-item p { font-size: 11px; color: #ddd; margin: 5px 0; line-height: 1.4; }
+
+        /* @ 標記選單 (動態顯示) */
+        #mention-picker {
+            position: absolute; bottom: 75px; left: 15px; width: 220px; background: #fff; border: 2px solid #ddd;
+            border-radius: 12px; display: none; flex-direction: column; z-index: 5000; box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+            max-height: 250px; overflow-y: auto; animation: slideUp 0.2s ease-out;
+        }
+        .mention-item { padding: 12px; border-bottom: 1px solid #eee; color: #111; font-size: 14px; font-weight: bold; cursor: pointer; display: flex; align-items: center; gap: 10px; }
+        .mention-item:hover { background: #f0f4ff; color: var(--chat-player); }
+        .mention-item img { width: 26px; height: 26px; border-radius: 50%; border: 1px solid #ddd; }
+
+        /* 訊息泡泡 */
+        .msg-row { display: flex; gap: 10px; max-width: 92%; align-items: flex-start; animation: pop 0.2s ease-out; }
+        .player-row { align-self: flex-end; flex-direction: row-reverse; }
+        .avatar { width: 42px; height: 42px; border-radius: 50%; background: #fff; border: 1.5px solid #ddd; flex-shrink: 0; }
+        .bubble { padding: 11px 16px; border-radius: 18px; font-size: 16px; line-height: 1.5; color: #111; position: relative; box-shadow: 0 2px 5px rgba(0,0,0,0.05); word-wrap: break-word; font-weight: 500; }
+        .npc-bubble { background: #fff; border-top-left-radius: 2px; }
+        .player-bubble { background: var(--chat-player); color: #fff; border-top-right-radius: 2px; }
+        .teacher-bubble { border: 2.5px solid #27ae60; background: #f0fff4; font-weight: bold; }
+        
+        .name-label { font-size: 12px; color: #000; margin-bottom: 4px; font-weight: 900; display: block; text-shadow: 1px 1px 0 #fff; }
+        .player-row .name-label { text-align: right; }
+        
+        /* 標記文字樣式：粗體藍色 */
+        .mention-text { color: #0044cc; font-weight: 900; }
+        .player-bubble .mention-text { color: var(--secondary); }
+
+        #typing { position: absolute; bottom: 88px; left: 20px; font-size: 12px; color: #777; font-weight: bold; }
+        footer { background: #fff; padding: 15px; display: flex; gap: 12px; border-top: 1px solid #ddd; position: relative; align-items: center; }
+        input#user-input { flex: 1; border: 2px solid #eee; background: #f9f9fb; padding: 14px 20px; border-radius: 30px; outline: none; font-size: 16px; }
+        #send-btn { background: var(--chat-player); color: #fff; border: none; width: 48px; height: 48px; border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 20px; box-shadow: 0 4px 10px rgba(0,132,255,0.3); }
+    </style>
+</head>
+<body>
+
+<div id="start-screen">
+    <h1 class="main-title">中山大帝國Online</h1>
+    <div class="sub-title">【但還是現實世界更機掰】</div>
+    <div id="start-grid" style="display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:20px;"></div>
+    <input type="text" id="player-name-input" placeholder="輸入你的暱稱..." maxlength="10">
+    <div class="gender-select">
+        <button class="gender-btn active" onclick="setGender('男')">男生 ♂</button>
+        <button class="gender-btn" onclick="setGender('女')">女生 ♀</button>
+    </div>
+    <button id="start-btn">連線進入</button>
+</div>
+
+<header>
+    <div class="header-top">
+        <div>
+            <span class="header-title">👑 中山大帝國Online</span><br>
+            <span class="time-display" id="clock">00:00:00</span>
+        </div>
+        <span id="lv-text" style="font-size:12px; font-weight:900; color:var(--secondary); text-shadow: 1px 1px 0 #000;">LV.1 邊緣校草</span>
+    </div>
+    <div class="lv-bar-container"><div id="lv-progress"></div></div>
+</header>
+
+<nav>
+    <div class="nav-item active" id="nav-peer" onclick="switchGroup('peer')">👥 秘密大雜燴</div>
+    <div class="nav-item" id="nav-class" onclick="switchGroup('class')">🏢 30x 班級群</div>
+</nav>
+
+<div id="container">
+    <button id="info-btn" onclick="togglePanel()">📂 NPC 檔案</button>
+    <div id="char-panel">
+        <h3 style="margin-top:0; color:var(--primary); font-size:17px; border-bottom:2px solid var(--primary); padding-bottom:10px;">群組成員檔案</h3>
+        <div id="panel-content"></div>
+    </div>
+    <div id="peer-chat-view" class="chat-view active"></div>
+    <div id="class-chat-view" class="chat-view"></div>
+    <div id="typing"></div>
+    <div id="mention-picker"></div>
+</div>
+
+<footer>
+    <input type="text" id="user-input" placeholder="輸入 @ 標記他人..." autocomplete="off">
+    <button id="send-btn">➔</button>
+</footer>
+
+<script>
+    const KEY = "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"; 
+    const CHAR_DATA = [
+        { name: "JS大哥", seed: "Felix", desc: "意見領袖。熱愛 Threads 上的猴子短片，對破壞氣氛的人很兇，講話很有流量感。" },
+        { name: "短腿大鴨姐", seed: "Aneka", desc: "毒舌女王。掌握全班曖昧八卦，常在 Threads 發廢文，口頭禪是「超解」。" },
+        { name: "少年輩阿哥", seed: "Buddy", desc: "課金戰士。除了曬荒野盃數也愛曬新球鞋。覺得不玩遊戲的都是低端猴子。" },
+        { name: "短腿二鴨姐", seed: "Sassy", desc: "吐槽狂。大鴨姐的跟班，常標記人說「好解喔」，隨時都在「脆（Threads）」上炎上別人。" },
+        { name: "芭樂哥", seed: "Jack", desc: "謠言製造機。專傳誰告白失敗、誰翹補習班的假消息。講話很蝦，常被淳淳姐電。" },
+        { name: "淳淳姐", seed: "Luna", desc: "高冷學霸。邏輯與文法偏執狂，講話一針見血，破防別人是她的樂趣。" },
+        { name: "南區地頭蛇", seed: "Buster", desc: "火爆浪子。容易被遊戲影響心情，不爽就標記全體開噴，非常在意網路人設。" },
+        { name: "燈籠魚", seed: "Mimi", desc: "【絕不玩荒野】。覺得那群人聊遊戲很降智。被標記煩了會噴必殺金句。" },
+        { name: "JS二哥", seed: "Shadow", desc: "雙面人。老師面前裝乖，私下帶排擠風向。喜歡玩Threads地獄梗。" },
+        { name: "佩玲姐", seed: "Queen", desc: "精緻女孩。在意社群形象與氣氛，遇到沒質感的粗俗行為必噴「超解」。" },
+        { name: "吳老師", seed: "Dustin", desc: "【僅限班群】班導。負責公告段考、收手機、簽聯絡簿。" }
+    ];
+
+    let userData = { name: "你", lv: 1, xp: 0, gender: "男" };
+    let currentGroup = 'peer';
+    let histories = { peer: [], class: [] };
+
+    // 初始化面板與開場
+    const grid = document.getElementById('start-grid');
+    const panelContent = document.getElementById('panel-content');
+    CHAR_DATA.forEach(c => {
+        if(c.name !== "吳老師") grid.innerHTML += `<div style="text-align:center;"><img src="https://api.dicebear.com/9.x/avataaars/svg?seed=${c.seed}" style="width:38px;border-radius:50%;border:2px solid #555;"><br><span style="font-size:9px;font-weight:bold;">${c.name}</span></div>`;
+        panelContent.innerHTML += `<div class="panel-item"><b>${c.name}</b><p>${c.desc}</p></div>`;
+    });
+
+    function updateClock() {
+        const now = new Date();
+        document.getElementById('clock').innerText = now.toLocaleTimeString('zh-TW', { hour12: false });
+    }
+    setInterval(updateClock, 1000);
+
+    function togglePanel() { const p = document.getElementById('char-panel'); p.style.display = p.style.display === 'block' ? 'none' : 'block'; }
+    function setGender(g) { userData.gender = g; document.querySelectorAll('.gender-btn').forEach((b,i) => b.classList.toggle('active', (i===0 && g==='男') || (i===1 && g==='女'))); }
+    
+    function switchGroup(type) {
+        currentGroup = type;
+        document.querySelectorAll('.nav-item').forEach(i => i.classList.toggle('active', i.id.includes(type)));
+        document.querySelectorAll('.chat-view').forEach(v => v.classList.toggle('active', v.id.includes(type)));
+    }
+
+    const input = document.getElementById('user-input');
+    const picker = document.getElementById('mention-picker');
+
+    // 動態標記選單邏輯
+    input.oninput = () => {
+        const val = input.value;
+        if (val[val.length - 1] === '@') {
+            renderMentionPicker();
+            picker.style.display = 'flex';
+        } else if (!val.includes('@') || val[val.length - 1] === ' ') {
+            picker.style.display = 'none';
+        }
+    };
+
+    function renderMentionPicker() {
+        picker.innerHTML = `<div class="mention-item" onclick="selectMention('所有人')">📢 @所有人</div>`;
+        CHAR_DATA.forEach(c => {
+            if (currentGroup === 'peer' && c.name === '吳老師') return;
+            const item = document.createElement('div');
+            item.className = 'mention-item';
+            item.innerHTML = `<img src="https://api.dicebear.com/9.x/avataaars/svg?seed=${c.seed}"> @${c.name}`;
+            item.onclick = () => selectMention(c.name);
+            picker.appendChild(item);
+        });
+    }
+
+    function selectMention(name) {
+        const val = input.value;
+        input.value = val.substring(0, val.lastIndexOf('@')) + `@${name} `;
+        picker.style.display = 'none';
+        input.focus();
+    }
+
+    document.getElementById('start-btn').onclick = async () => {
+        const name = document.getElementById('player-name-input').value.trim();
+        if(name) userData.name = name;
+        document.getElementById('start-screen').style.opacity = '0';
+        setTimeout(() => document.getElementById('start-screen').style.display = 'none', 800);
+        
+        const now = new Date();
+        const hour = now.getHours();
+        let timeCtx = hour >= 8 && hour < 16 ? "上課(聊補考、偷用手機)" : hour >= 16 && hour < 22 ? "放學(聊Threads八卦、告白)" : "深夜(失眠發瘋)";
+
+        const baseRule = `你是「中山大帝國Online」群組AI。現在時間：${now.toLocaleTimeString()}，環境：${timeCtx}。
+        【NPC名單】：JS大哥, 短腿大鴨姐, 少年輩阿哥, 短腿二鴨姐, 芭樂哥, 淳淳姐, 南區地頭蛇, 燈籠魚, JS二哥, 佩玲姐, 吳老師。
+        
+        【2024-2025 台灣國中生社交邏輯】：
+        1. 語法要求：使用 Threads 流行語（脆友、寶、蝦、有料、很鬼、超解、底線、Threads既視感、炎上、小帳、破防）。
+        2. NPC必須互相對話：NPC會根據前一則訊息吵架、補刀、或標記其他人轉移話題，呈現真實人類腦袋的跳躍性。
+        3. 標記格式：NPC 標記人必須為「@名稱 訊息」（中間必空一格）。支援標記「@所有人」。
+        4. 燈籠魚：【絕對沒玩且討厭荒野】。被煩必噴：『吃屎荒野爛遊戲，荒野都糖寶在玩的你知道嗎』。
+        5. 吳老師：【僅限班群】，秘密群組嚴禁出現。
+        格式：JSON {"responses":[{"name":"NPC名字","content":"內容"}]}`;
+
+        histories.peer = [{ role: "system", content: baseRule + "\n[環境：秘密大雜燴]" }];
+        histories.class = [{ role: "system", content: baseRule + "\n[環境：30x 班級群]" }];
+
+        triggerChat('peer', "JS大哥：@所有人 這時間誰還在線上？脆上面的猴子片真的笑死。");
+    };
+
+    async function triggerChat(group, prompt) {
+        const res = await callAI(prompt, group);
+        if(res) await displaySequence(res, group);
+    }
+
+    async function callAI(text, group) {
+        histories[group].push({ role: "user", content: text });
+        try {
+            const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + KEY },
+                body: JSON.stringify({ model: "llama-3.1-8b-instant", messages: histories[group], response_format: { type: "json_object" }, temperature: 0.9 })
+            });
+            const data = await res.json();
+            const json = JSON.parse(data.choices[0].message.content);
+            histories[group].push({ role: "assistant", content: data.choices[0].message.content });
+            return json;
+        } catch(e) { return null; }
+    }
+
+    async function displaySequence(res, group) {
+        for (const r of res.responses) {
+            if (r.name === userData.name) continue;
+            if (group === 'peer' && r.name === '吳老師') continue;
+
+            document.getElementById('typing').innerText = `${r.name} 正在輸入...`;
+            const t = Math.min(Math.max(r.content.length * 40, 1000), 2500);
+            await new Promise(ok => setTimeout(ok, t));
+            addBubble(group, r.name, r.content, r.name === '吳老師' ? 'teacher' : 'npc');
+        }
+        document.getElementById('typing').innerText = "";
+    }
+
+    function addBubble(group, name, text, type) {
+        const flow = document.getElementById(group + '-chat-view');
+        const row = document.createElement('div');
+        row.className = `msg-row ${name === userData.name ? 'player-row' : ''}`;
+        const char = CHAR_DATA.find(c => c.name === name);
+        const seed = name === userData.name ? (userData.gender === '男' ? 'Felix' : 'Aneka') : (char ? char.seed : 'Shadow');
+        
+        const fmtText = text.replace(/(@[^\s]+)/g, '<span class="mention-text">$1</span>');
+        
+        row.innerHTML = `<img class="avatar" src="https://api.dicebear.com/9.x/avataaars/svg?seed=${seed}"><div><span class="name-label">${name}</span><div class="bubble ${name === userData.name ? 'player-bubble' : 'npc-bubble'} ${type === 'teacher' ? 'teacher-bubble' : ''}">${fmtText}</div></div>`;
+        flow.appendChild(row);
+        flow.scrollTop = flow.scrollHeight;
+    }
+
+    async function handleUserSend() {
+        const val = input.value.trim();
+        if(!val) return;
+        input.value = "";
+        picker.style.display = 'none';
+        addBubble(currentGroup, userData.name, val, 'player');
+        
+        userData.xp += 20;
+        if(userData.xp >= 100) { userData.lv++; userData.xp = 0; }
+        document.getElementById('lv-progress').style.width = userData.xp + "%";
+        document.getElementById('lv-text').innerText = `LV.${userData.lv} ${userData.lv > 2 ? '中山嘴砲王' : '邊緣校草'}`;
+        
+        const res = await callAI(`玩家(${userData.name})標記或說：${val}`, currentGroup);
+        if(res) await displaySequence(res, currentGroup);
+    }
+
+    document.getElementById('send-btn').onclick = handleUserSend;
+    input.onkeydown = (e) => { if(e.key === 'Enter') handleUserSend(); };
+</script>
+</body>
+  </html>
